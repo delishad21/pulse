@@ -184,6 +184,23 @@ export function dayBoundsInTimezone(now: Date, timezone = "UTC"): { date: string
   return { date, start, end: new Date(nextStart.getTime() - 1), nextDate };
 }
 
+function addDaysToDateOnly(dateOnly: string, days: number): string {
+  const [year, month, day] = dateOnly.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * The upcoming view limited to the next `days` days: tomorrow up to and
+ * including today + `days` in the user's timezone. `end` is the last instant
+ * of `lastDate`; `afterDate` is the first date outside the window.
+ */
+export function upcomingWindowInTimezone(now: Date, days: number, timezone = "UTC"): { lastDate: string; afterDate: string; end: Date } {
+  const today = formatDateInTimezone(now, timezone);
+  const lastDate = addDaysToDateOnly(today, days);
+  const afterDate = addDaysToDateOnly(lastDate, 1);
+  return { lastDate, afterDate, end: new Date(zonedMidnightUtc(afterDate, timezone).getTime() - 1) };
+}
+
 export function taskViewDate(task: Task, timezone = "UTC"): string | null {
   if (task.startAt) return formatDateInTimezone(new Date(task.startAt), timezone);
   if (task.due.at) return formatDateInTimezone(new Date(task.due.at), timezone);
