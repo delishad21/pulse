@@ -5,6 +5,7 @@ import {
   parseRecurrenceRule,
   sortTasksForView,
   taskViewDate,
+  upcomingWindowInTimezone,
   type Task,
 } from "@pulse/domain";
 import { Errors } from "../lib/errors.js";
@@ -107,7 +108,7 @@ export function createMemoryRepository(initialUserId?:string, additionalUserIds:
     views:{
       inbox:async(userId,includeCompleted=false)=>{ensureUser(userId);return [...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt&&t.projectId===null).map(toTaskRecord).filter((t)=>statusAllowed(t,includeCompleted));},
       today:async(userId,now,tz,includeCompleted=false)=>{ensureUser(userId);const date=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).format(now);return sortTasksForView([...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt).map(toTaskRecord).filter((t)=>statusAllowed(t,includeCompleted)&&taskViewDate(t,tz)===date),"today",now);},
-      upcoming:async(userId,now,tz,includeCompleted=false)=>{ensureUser(userId);const date=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).format(now);return sortTasksForView([...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt).map(toTaskRecord).filter((t)=>statusAllowed(t,includeCompleted)&&((taskViewDate(t,tz)??"")>date)),"upcoming",now);},
+      upcoming:async(userId,now,tz,includeCompleted=false,days)=>{ensureUser(userId);const date=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).format(now);const lastDate=days===undefined?null:upcomingWindowInTimezone(now,days,tz).lastDate;return sortTasksForView([...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt).map(toTaskRecord).filter((t)=>{const viewDate=taskViewDate(t,tz)??"";return statusAllowed(t,includeCompleted)&&viewDate>date&&(lastDate===null||viewDate<=lastDate);}),"upcoming",now);},
       overdue:async(userId,now,tz)=>{ensureUser(userId);return sortTasksForView([...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt).map(toTaskRecord).filter((t)=>isTaskOverdue(t,now,tz)),"overdue",now);},
       completed:async(userId)=>{ensureUser(userId);return [...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt&&t.status==="COMPLETED").map(toTaskRecord).sort((a,b)=>(b.completedAt??"").localeCompare(a.completedAt??""));},
       focus:async(userId,now,tz)=>{ensureUser(userId);return sortTasksForView([...tasks.values()].filter((t)=>t.userId===userId&&!t.deletedAt).map(toTaskRecord).filter((t)=>isTaskFocus(t,now,tz)),"focus",now);},

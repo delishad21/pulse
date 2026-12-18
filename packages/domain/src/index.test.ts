@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   compareTasksByPriority, generateRecurrenceRule, isTaskCompleted, isTaskDueToday,
   isTaskFocus, isTaskInInbox, isTaskOverdue, isTaskUpcoming, nextRecurrenceDate,
-  nextRecurrenceInstant, normalizeTaskSchedule, parseRecurrenceRule, sortTasksForView,
+  nextRecurrenceInstant, normalizeTaskSchedule, parseRecurrenceRule, sortTasksForView, upcomingWindowInTimezone,
   type Task,
 } from "./index.ts";
 
@@ -90,4 +90,14 @@ test("biweekly and monthly recurrences skip late occurrences",()=>{
 });
 test("timed recurrence preserves anchored time of day",()=>{
   assert.equal(nextRecurrenceInstant("2026-08-19T11:30:00.000Z","FREQ=WEEKLY",new Date("2026-08-20T12:00:00Z")),"2026-08-26T11:30:00.000Z");
+});
+
+test("upcoming window ends at the last instant of today + days in the user's timezone",()=>{
+  // 2026-12-31 23:30 in Singapore is still 2026-12-31 15:30 UTC.
+  assert.deepEqual(upcomingWindowInTimezone(new Date("2026-12-31T15:30:00Z"),7,"Asia/Singapore"),{
+    lastDate:"2027-01-07",afterDate:"2027-01-08",end:new Date("2027-01-07T15:59:59.999Z"),
+  });
+  assert.deepEqual(upcomingWindowInTimezone(new Date("2026-02-27T12:00:00Z"),1,"UTC"),{
+    lastDate:"2026-02-28",afterDate:"2026-03-01",end:new Date("2026-02-28T23:59:59.999Z"),
+  });
 });

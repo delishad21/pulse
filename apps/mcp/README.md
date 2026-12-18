@@ -14,6 +14,22 @@ Thin MCP adapter for Pulse. It exposes semantic task actions and delegates every
 - `create_project`
 - `get_projects`
 
+## Compact list results
+
+`get_today`, `get_upcoming`, `get_overdue`, `get_inbox` and `search_tasks`
+return a compact task list: id, title and only the fields that are set
+(status when not open, priority when not none, start/end/due, project name,
+label names, location, recurrence rule, pending reminder times, `notes: true`
+when there is a description). `get_task` returns the full task.
+
+`get_today` and `get_upcoming` sort soonest first and take an optional `limit`
+(default 50, max 200); `more` counts the tasks left out. `get_upcoming` also
+takes `days` (1–366) to cover only tomorrow through today + `days` in the
+user's timezone (the API's `/api/views/upcoming?days=N`).
+
+Every tool answers with a single minified JSON text block and no
+`structuredContent`, since Hermes passes both copies to the model.
+
 ## Runtime
 
 The production MCP is a persistent Streamable HTTP server. It listens on

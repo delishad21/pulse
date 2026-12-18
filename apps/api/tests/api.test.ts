@@ -412,3 +412,18 @@ test("mutations that change widget data notify once per request; reads and comme
     clearRepository();
   }
 });
+
+test("upcoming view can be limited to the next N days", async () => {
+  const { client, cleanup } = await createTestClient();
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  try {
+    await client.createTask({ title: "Tomorrow", dueDate: day(1) });
+    await client.createTask({ title: "In three days", startAt: `${day(3)}T09:00:00.000Z`, endAt: `${day(3)}T10:00:00.000Z` });
+    await client.createTask({ title: "In ten days", dueDate: day(10) });
+    assert.deepEqual((await client.getUpcoming(false, 3)).map((task) => task.title), ["Tomorrow", "In three days"]);
+    assert.deepEqual((await client.getUpcoming()).map((task) => task.title), ["Tomorrow", "In three days", "In ten days"]);
+    await assert.rejects(() => client.getUpcoming(false, 0), PulseApiError);
+  } finally {
+    await cleanup();
+  }
+});

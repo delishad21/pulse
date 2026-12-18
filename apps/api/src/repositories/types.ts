@@ -24,7 +24,8 @@ export interface TaskRepository {
 export interface ViewRepository {
   inbox(userId: UserId, includeCompleted?: boolean): Promise<Task[]>;
   today(userId: UserId, now: Date, timezone: string, includeCompleted?: boolean): Promise<Task[]>;
-  upcoming(userId: UserId, now: Date, timezone: string, includeCompleted?: boolean): Promise<Task[]>;
+  /** `days` limits the view to tomorrow through today + `days` in the user's timezone. */
+  upcoming(userId: UserId, now: Date, timezone: string, includeCompleted?: boolean, days?: number): Promise<Task[]>;
   overdue(userId: UserId, now: Date, timezone: string): Promise<Task[]>;
   completed(userId: UserId): Promise<Task[]>;
   focus(userId: UserId, now: Date, timezone: string): Promise<Task[]>;

@@ -16,7 +16,7 @@ function makeApi(){
     async updateTask(id,input){calls.push({method:"updateTask",args:[id,input]});return task({id,title:input.title??"Test task",priority:input.priority??"none",startAt:input.startAt??null,endAt:input.endAt??null});},
     async completeTask(id){calls.push({method:"completeTask",args:[id]});return task({id,status:"completed"});},
     async rescheduleTask(id,input){calls.push({method:"rescheduleTask",args:[id,input]});return task({id,startAt:input.startAt??null,endAt:input.endAt??null,due:{date:input.dueDate??null,at:input.dueAt??null},recurrenceRule:input.recurrenceRule??null});},
-    async getTask(id){calls.push({method:"getTask",args:[id]});return task({id});},async getUpcoming(include=false){calls.push({method:"getUpcoming",args:[include]});return[task({id:"upcoming-1"})];},async getOverdue(){calls.push({method:"getOverdue",args:[]});return[task({id:"overdue-1"})];},
+    async getTask(id){calls.push({method:"getTask",args:[id]});return task({id});},async getUpcoming(include=false,days){calls.push({method:"getUpcoming",args:days===undefined?[include]:[include,days]});return[task({id:"upcoming-1"})];},async getOverdue(){calls.push({method:"getOverdue",args:[]});return[task({id:"overdue-1"})];},
     async reopenTask(id){calls.push({method:"reopenTask",args:[id]});return task({id});},async cancelTask(id){calls.push({method:"cancelTask",args:[id]});return task({id,status:"cancelled"});},
     async moveTask(id,input){calls.push({method:"moveTask",args:[id,input]});return task({id,projectId:input.projectId});},async bulkComplete(input){calls.push({method:"bulkComplete",args:[input]});return input.ids.map(id=>task({id,status:"completed"}));},
     async bulkReschedule(input){calls.push({method:"bulkReschedule",args:[input]});return input.ids.map(id=>task({id,startAt:input.startAt??null,endAt:input.endAt??null,due:{date:input.dueDate??null,at:input.dueAt??null}}));},async bulkMove(input){calls.push({method:"bulkMove",args:[input]});return input.ids.map(id=>task({id,projectId:input.projectId}));},
@@ -40,3 +40,30 @@ test("reminder CRUD stays structured and defaults channel downstream",async()=>{
 test("create_project forwards supported project fields",async()=>{const{api,calls}=makeApi();const{client,server}=await connect(api);try{const result=await client.callTool({name:"create_project",arguments:{name:"  Home reset  ",description:"House projects",color:"#4466aa",icon:"home"}});assert.equal(result.isError,undefined);assert.deepEqual(calls[0],{method:"createProject",args:[{name:"Home reset",description:"House projects",color:"#4466aa",icon:"home"}]});}finally{await client.close();await server.close();}});
 test("invalid project input is rejected before API call",async()=>{const{api,calls}=makeApi();const{client,server}=await connect(api);try{const result=await client.callTool({name:"create_project",arguments:{name:"   "}});assert.equal(result.isError,true);assert.equal(calls.length,0);}finally{await client.close();await server.close();}});
 test("invalid natural-language date is rejected before API call",async()=>{const{api,calls}=makeApi();const{client,server}=await connect(api);try{const r=await client.callTool({name:"create_task",arguments:{title:"Bad",dueDate:"tomorrow"}});assert.equal(r.isError,true);assert.equal(calls.length,0);}finally{await client.close();await server.close();}});
+test("list views return one compact, minified text copy without structuredContent",async()=>{const{api,calls}=makeApi();
+  api.getUpcoming=async()=>[
+    task({id:"later",title:"Dentist",description:"Bring the referral letter",priority:"high",startAt:"2026-08-25T01:00:00.000Z",endAt:"2026-08-25T02:00:00.000Z",projectId:"project-1",location:"Clinic",recurrenceRule:"FREQ=YEARLY",tags:[{id:"tag-1",userId:"user-1",name:"health",color:null,createdAt:"2026-08-21T00:00:00.000Z",updatedAt:"2026-08-21T00:00:00.000Z",deletedAt:null}],reminders:[reminder(),reminder({id:"rem-2",status:"sent"})]}),
+    task({id:"sooner",title:"Pay rent",due:{date:"2026-08-23",at:null}}),
+  ];
+  api.listProjects=async()=>{calls.push({method:"listProjects",args:[]});return[project()];};
+  const{client,server}=await connect(api);try{
+    const result=await client.callTool({name:"get_upcoming",arguments:{}});
+    assert.equal(result.structuredContent,undefined);
+    const content=result.content as Array<{type:string;text:string}>;assert.equal(content.length,1);
+    assert.ok(!content[0]!.text.includes("\n"),"minified");
+    assert.deepEqual(JSON.parse(content[0]!.text),{tasks:[
+      {id:"sooner",title:"Pay rent",due:"2026-08-23"},
+      {id:"later",title:"Dentist",priority:"high",start:"2026-08-25T01:00:00Z",end:"2026-08-25T02:00:00Z",project:"Test project",labels:["health"],location:"Clinic",recurrence:"FREQ=YEARLY",reminders:["2026-08-23T02:30:00Z"],notes:true},
+    ]});
+    assert.deepEqual(calls.map(c=>c.method),["listProjects"]);
+  }finally{await client.close();await server.close();}});
+test("get_upcoming forwards a days window and get_today honours a limit",async()=>{const{api,calls}=makeApi();
+  api.getToday=async()=>Array.from({length:5},(_,i)=>task({id:`today-${i}`,startAt:`2026-08-23T0${5-i}:00:00.000Z`}));
+  const{client,server}=await connect(api);try{
+    await client.callTool({name:"get_upcoming",arguments:{days:7}});
+    assert.deepEqual(calls,[{method:"getUpcoming",args:[false,7]}]);
+    const result=await client.callTool({name:"get_today",arguments:{limit:2}});
+    const body=JSON.parse((result.content as Array<{text:string}>)[0]!.text) as {tasks:Array<{id:string}>;more?:number};
+    assert.deepEqual(body.tasks.map(t=>t.id),["today-4","today-3"]);assert.equal(body.more,3);
+    assert.equal((await client.callTool({name:"get_upcoming",arguments:{days:0}})).isError,true);
+  }finally{await client.close();await server.close();}});

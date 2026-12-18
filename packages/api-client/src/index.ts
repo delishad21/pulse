@@ -178,7 +178,14 @@ export class PulseApiClient {
 
   getInbox(includeCompleted = false): Promise<Task[]> { return this.request("GET", `/api/views/inbox${includeCompleted ? "?includeCompleted=true" : ""}`); }
   getToday(includeCompleted = false): Promise<Task[]> { return this.request("GET", `/api/views/today${includeCompleted ? "?includeCompleted=true" : ""}`); }
-  getUpcoming(includeCompleted = false): Promise<Task[]> { return this.request("GET", `/api/views/upcoming${includeCompleted ? "?includeCompleted=true" : ""}`); }
+  /** `days` limits the view to tomorrow through today + `days` (1–366) in the user's timezone. */
+  getUpcoming(includeCompleted = false, days?: number): Promise<Task[]> {
+    const query = new URLSearchParams();
+    if (includeCompleted) query.set("includeCompleted", "true");
+    if (days !== undefined) query.set("days", String(days));
+    const search = query.toString();
+    return this.request("GET", `/api/views/upcoming${search ? `?${search}` : ""}`);
+  }
   getOverdue(): Promise<Task[]> { return this.request("GET", "/api/views/overdue"); }
   getCompleted(): Promise<Task[]> { return this.request("GET", "/api/views/completed"); }
   getFocus(): Promise<Task[]> { return this.request("GET", "/api/views/focus"); }
